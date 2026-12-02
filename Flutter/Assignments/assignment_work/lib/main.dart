@@ -1,36 +1,21 @@
-import 'package:assignment_work/Advanced%20UI/Capstone%20Session%202/screens/home_screen.dart';
+import 'package:assignment_work/ASSESSMENT/section_D/screens/order_list_screen.dart';
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const ServiceHubApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const FoodOrderApp());
 }
 
-class ServiceHubApp extends StatelessWidget {
-  const ServiceHubApp({super.key});
+class FoodOrderApp extends StatelessWidget {
+  const FoodOrderApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'Food Orders',
       debugShowCheckedModeBanner: false,
-      title: 'ServiceHub',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.light,
-        ),
-        scaffoldBackgroundColor: Colors.white,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.deepPurple,
-          foregroundColor: Colors.white,
-        ),
-        textTheme: const TextTheme(
-          titleLarge: TextStyle(fontWeight: FontWeight.bold),
-          titleMedium: TextStyle(fontWeight: FontWeight.w600),
-          bodyMedium: TextStyle(),
-        ),
-      ),
-      home: const HomeScreen(),
+      theme: ThemeData(colorSchemeSeed: Colors.deepOrange, useMaterial3: true),
+      home: const OrderListScreen(),
     );
   }
 }

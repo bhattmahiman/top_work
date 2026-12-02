@@ -1,0 +1,29 @@
+Create a Flutter application using Dart and the sqflite package for managing food orders.
+
+Requirements:
+
+1. Create a SQLite database with a table named `orders` containing:
+   - id: INTEGER PRIMARY KEY AUTOINCREMENT
+   - item_name: TEXT NOT NULL
+   - quantity: INTEGER NOT NULL
+
+2. On the first app launch, check whether the orders table is empty. If it is empty, insert at least 3 hardcoded sample food orders.
+
+3. Display all orders on the main screen using ListView.builder.
+
+4. When the user taps an order, open an AlertDialog with a TextField to enter a new quantity. Update the selected order in SQLite and refresh the list.
+
+5. Add a delete button to each order. When tapped, delete that order from SQLite and immediately refresh the UI.
+
+6. Use async and await properly for all database operations.
+
+7. Organize the code into separate files:
+   - models/order.dart
+   - database/database_helper.dart
+   - services/order_service.dart
+   - screens/home_screen.dart
+   - main.dart
+
+8. Use clean Flutter code, proper null handling, and setState to update the UI after database changes.
+
+Explain the code and make sure sample records are not inserted repeatedly on every app launch.
