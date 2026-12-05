@@ -1,0 +1,287 @@
+import 'package:assignment_work/Local%20Stroge/session_5/add_expense_screen.dart';
+import 'package:flutter/material.dart';
+
+import 'package:assignment_work/database/database_helper.dart';
+import 'package:assignment_work/models/expense.dart';
+import 'package:assignment_work/models/favorite_item.dart';
+
+class Task2 extends StatefulWidget {
+  const Task2({super.key});
+
+  @override
+  State<Task2> createState() => _Task2State();
+}
+
+class _Task2State extends State<Task2> {
+  List<Expense> expenses = [];
+
+  // Stores the IDs of expenses saved as favorites.
+  Set<int> favoriteExpenseIds = {};
+
+  Set<int> updatingFavoriteIds = {};
+
+  double totalSpent = 0.0;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadExpenses();
+  }
+
+  // Load expenses and favorite IDs together.
+  Future<void> loadExpenses() async {
+    if (!mounted) return;
+
+    setState(() {
+      _loading = true;
+    });
+
+    try {
+      final expenseData = await DatabaseHelper.instance.getExpenses();
+
+      final favoriteData = await DatabaseHelper.instance.getFavorites();
+
+      double total = 0.0;
+
+      for (final expense in expenseData) {
+        total += expense.amount;
+      }
+
+      final Set<int> savedIds = favoriteData
+          .map((favorite) => favorite.expenseId)
+          .toSet();
+
+      if (!mounted) return;
+
+      setState(() {
+        expenses = expenseData;
+        favoriteExpenseIds = savedIds;
+        totalSpent = total;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _loading = false;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error loading expenses: $e')));
+    }
+  }
+
+  // Save or remove an expense from favorites.
+  Future<void> toggleFavorite(Expense expense) async {
+    if (expense.id == null) return;
+
+    final int expenseId = expense.id!;
+
+    // Prevent repeated taps while the database operation runs.
+    if (updatingFavoriteIds.contains(expenseId)) return;
+
+    setState(() {
+      updatingFavoriteIds.add(expenseId);
+    });
+
+    try {
+      if (favoriteExpenseIds.contains(expenseId)) {
+        await DatabaseHelper.instance.removeFavorite(expenseId);
+
+        if (!mounted) return;
+
+        setState(() {
+          favoriteExpenseIds.remove(expenseId);
+        });
+      } else {
+        final favorite = FavoriteItem(
+          expenseId: expenseId,
+          title: expense.title,
+          amount: expense.amount,
+          category: expense.category,
+          savedOn: DateTime.now().toIso8601String(),
+        );
+
+        await DatabaseHelper.instance.addFavorite(favorite);
+
+        if (!mounted) return;
+
+        setState(() {
+          favoriteExpenseIds.add(expenseId);
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Favorite operation failed: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          updatingFavoriteIds.remove(expenseId);
+        });
+      }
+    }
+  }
+
+  Future<void> openAddExpense() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const AddExpenseScreen()),
+    );
+
+    await loadExpenses();
+  }
+
+  Future<void> openEditExpense(Expense expense) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddExpenseScreen(expense: expense),
+      ),
+    );
+
+    await loadExpenses();
+  }
+
+  Future<void> deleteExpense(Expense expense) async {
+    if (expense.id == null) return;
+
+    final deletedExpense = expense;
+
+    await DatabaseHelper.instance.deleteExpense(expense.id!);
+
+    await loadExpenses();
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Deleted ${deletedExpense.title}'),
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () async {
+            await DatabaseHelper.instance.insertExpense(deletedExpense);
+
+            await loadExpenses();
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget buildExpenseList() {
+    return ListView.builder(
+      itemCount: expenses.length,
+      itemBuilder: (context, index) {
+        final expense = expenses[index];
+
+        final bool isFavorite =
+            expense.id != null && favoriteExpenseIds.contains(expense.id);
+
+        final bool isUpdating =
+            expense.id != null && updatingFavoriteIds.contains(expense.id);
+
+        return Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: ListTile(
+            onTap: () => openEditExpense(expense),
+
+            leading: const Icon(Icons.edit),
+
+            title: Text(expense.title),
+
+            subtitle: Text('${expense.category} • ${expense.date}'),
+
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('₹${expense.amount.toStringAsFixed(2)}'),
+
+                IconButton(
+                  onPressed: isUpdating ? null : () => toggleFavorite(expense),
+                  icon: isUpdating
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          isFavorite ? Icons.star : Icons.star_border,
+                          color: isFavorite ? Colors.amber : null,
+                        ),
+                ),
+
+                IconButton(
+                  onPressed: () => deleteExpense(expense),
+                  icon: const Icon(Icons.delete, color: Colors.red),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget buildBody() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (expenses.isEmpty) {
+      return const Center(
+        child: Text(
+          'No expenses yet. Tap + to add one.',
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return buildExpenseList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Expense Tracker'), centerTitle: true),
+
+      body: Column(
+        children: [
+          Card(
+            margin: const EdgeInsets.all(12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  const Text('Total Spent', style: TextStyle(fontSize: 16)),
+                  const SizedBox(height: 8),
+                  Text(
+                    '₹${totalSpent.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          Expanded(child: buildBody()),
+        ],
+      ),
+
+      floatingActionButton: FloatingActionButton(
+        onPressed: openAddExpense,
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
